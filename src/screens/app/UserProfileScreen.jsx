@@ -18,7 +18,7 @@ export default function UserProfileScreen() {
   const token = auth?.token;
 
   const route = useRoute();
-  const { userId } = route.params;
+  const { userId, openIsbn } = route.params;
 
   const [profile, setProfile] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -95,6 +95,8 @@ export default function UserProfileScreen() {
           }
           isOwnShelf={false}
           shelfOwner={profile.user}
+          onBookChanged={loadProfile}
+          initialIsbn={openIsbn}
         />
       )}
     </View>

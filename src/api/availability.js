@@ -1,13 +1,3 @@
-/*
- * STUB — there's no loan/borrowing model on the backend yet, so
- * there's no real signal to derive this from. Every book reads as
- * 'available' for now. Once the backend exposes real loan state
- * (e.g. a `status` field on the book-on-shelf record), replace the
- * body of getBookAvailability with that lookup — everything that
- * consumes this (colors, labels, Request button state) already
- * keys off the three states below and won't need to change.
- */
-
 export const AVAILABILITY = {
     AVAILABLE: 'available',
     BORROWED: 'borrowed',
@@ -33,5 +23,5 @@ export const AVAILABILITY_META = {
 };
 
 export function getBookAvailability(book) {
-    return AVAILABILITY.AVAILABLE;
+    return book.availability || AVAILABILITY.AVAILABLE;
 }

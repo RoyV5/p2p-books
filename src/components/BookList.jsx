@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   StyleSheet,
   Text,
@@ -18,8 +18,24 @@ export default function BookList({
   header, // 1. Add generic header prop
   isOwnShelf = false,
   shelfOwner, // the other user's public info, when isOwnShelf is false
+  onBookChanged,
+  initialIsbn, // auto-open this book's detail modal once `books` loads
 }) {
   const [selectedBook, setSelectedBook] = useState(null);
+  const hasAutoOpened = useRef(false);
+
+  useEffect(() => {
+    if (hasAutoOpened.current || !initialIsbn) {
+      return;
+    }
+
+    const match = books.find((book) => book.isbn === initialIsbn);
+
+    if (match) {
+      setSelectedBook(match);
+      hasAutoOpened.current = true;
+    }
+  }, [initialIsbn, books]);
 
   return (
     <>
@@ -29,7 +45,6 @@ export default function BookList({
         renderItem={({ item }) => (
           <BookItem
             book={item}
-            onDelete={onDelete}
             onPress={setSelectedBook}
           />
         )}
@@ -66,6 +81,8 @@ export default function BookList({
         isOwnShelf={isOwnShelf}
         owner={isOwnShelf ? undefined : shelfOwner}
         onClose={() => setSelectedBook(null)}
+        onBookChanged={onBookChanged}
+        onDelete={onDelete}
       />
     </>
   );

@@ -40,6 +40,10 @@ export default function HomeScreen({ navigation }) {
           <Pressable style={styles.button} onPress={() => navigation.navigate('Settings')}>
             <Text style={styles.buttonText}>Settings</Text>
           </Pressable>
+
+          <Pressable style={styles.button} onPress={() => navigation.navigate('Loans')}>
+            <Text style={styles.buttonText}>My Loans</Text>
+          </Pressable>
         </View>
       </View>
     </View>

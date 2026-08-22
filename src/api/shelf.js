@@ -39,3 +39,15 @@ export async function getUserShelf(userId, token) {
 
   return response.data;
 }
+
+export async function updateLendable(isbn, isLendable, token) {
+  const response = await api.patch(
+    `/shelf/${isbn}/lendable`,
+    { isLendable },
+    {
+      headers: authHeaders(token),
+    }
+  );
+
+  return response.data;
+}

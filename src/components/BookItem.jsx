@@ -6,7 +6,17 @@ import {
   Image,
 } from 'react-native';
 
-export default function BookItem({ book, onDelete, onPress }) {
+import AvailabilityBadge from './AvailabilityBadge';
+
+// Mirrors the search result card's book layout (title, authors,
+// publisher/year, availability at the bottom) so a book reads the
+// same way everywhere it shows up as a list item. Removing a book
+// from the shelf lives in BookDetailModal now, not here.
+export default function BookItem({ book, onPress }) {
+  const subtitle = [book.publisher, book.publishedYear]
+    .filter(Boolean)
+    .join(' · ');
+
   return (
     <TouchableOpacity
       style={styles.listItem}
@@ -25,27 +35,22 @@ export default function BookItem({ book, onDelete, onPress }) {
       )}
 
       <View style={styles.bookInfo}>
-        <Text style={styles.title}>
+        <Text style={styles.title} numberOfLines={2}>
           {book.title}
         </Text>
 
-        <Text style={styles.authors}>
+        <Text style={styles.authors} numberOfLines={1}>
           {book.authors?.join(', ') || 'Unknown author'}
         </Text>
 
-        <Text style={styles.meta}>
-          {book.pageCount ? `${book.pageCount} pages · ` : ''}ISBN: {book.isbn}
-        </Text>
-
-        {onDelete && (
-          <TouchableOpacity
-            onPress={() => onDelete(book.isbn)}
-          >
-            <Text style={styles.deleteText}>
-              Remove from shelf
-            </Text>
-          </TouchableOpacity>
+        {subtitle !== '' && (
+          <Text style={styles.subtitle}>{subtitle}</Text>
         )}
+
+        <AvailabilityBadge
+          book={book}
+          requested={book.myRequestStatus === 'pending'}
+        />
       </View>
     </TouchableOpacity>
   );
@@ -68,6 +73,8 @@ const styles = StyleSheet.create({
     height: 92,
     borderRadius: 8,
     marginRight: 14,
+    borderWidth: 1,
+    borderColor: '#cbd5e1',
   },
 
   noCover: {
@@ -76,6 +83,8 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     marginRight: 14,
     backgroundColor: '#e2e8f0',
+    borderWidth: 1,
+    borderColor: '#cbd5e1',
     justifyContent: 'center',
     alignItems: 'center',
   },
@@ -104,17 +113,9 @@ const styles = StyleSheet.create({
     marginTop: 1,
   },
 
-  meta: {
-    fontSize: 13,
-    color: '#334155',
-    lineHeight: 18,
-    marginTop: 6,
-  },
-
-  deleteText: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: '#dc2626',
-    marginTop: 10,
+  subtitle: {
+    fontSize: 12,
+    color: '#94a3b8',
+    marginTop: 2,
   },
 });

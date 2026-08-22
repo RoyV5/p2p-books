@@ -13,6 +13,7 @@ import { useNavigation } from '@react-navigation/native';
 
 import { searchUsers, searchBooks } from '../../api/search';
 import { useAuth } from '../../context/AuthContext';
+import AvailabilityBadge from '../../components/AvailabilityBadge';
 
 const MIN_QUERY_LENGTH = 2;
 
@@ -84,7 +85,10 @@ export default function SearchScreen() {
     }
 
     function handleSelectBook(book) {
-        navigation.navigate('UserProfile', { userId: book.owner.id });
+        navigation.navigate('UserProfile', {
+            userId: book.owner.id,
+            openIsbn: book.isbn
+        });
     }
 
     function renderUserResult({ item }) {
@@ -127,14 +131,14 @@ export default function SearchScreen() {
             .join(' · ');
 
         return (
-            <Pressable
-                style={({ pressed }) => [
-                    styles.bookResultCard,
-                    pressed && styles.pressedRow
-                ]}
-                onPress={() => handleSelectBook(item)}
-            >
-                <View style={styles.bookResultTop}>
+            <View style={styles.bookResultCard}>
+                <Pressable
+                    style={({ pressed }) => [
+                        styles.bookResultTop,
+                        pressed && styles.sectionPressed
+                    ]}
+                    onPress={() => handleSelectBook(item)}
+                >
                     {item.coverUrl ? (
                         <Image
                             source={{ uri: item.coverUrl }}
@@ -164,10 +168,21 @@ export default function SearchScreen() {
                                 {subtitle}
                             </Text>
                         )}
-                    </View>
-                </View>
 
-                <View style={styles.ownerRow}>
+                        <AvailabilityBadge
+                            book={item}
+                            requested={item.myRequestStatus === 'pending'}
+                        />
+                    </View>
+                </Pressable>
+
+                <Pressable
+                    style={({ pressed }) => [
+                        styles.ownerRow,
+                        pressed && styles.sectionPressed
+                    ]}
+                    onPress={() => handleSelectUser(item.owner)}
+                >
                     {item.owner.profilePictureUrl ? (
                         <Image
                             source={{ uri: item.owner.profilePictureUrl }}
@@ -184,8 +199,8 @@ export default function SearchScreen() {
                     <Text style={styles.ownerText}>
                         Owned by {item.owner.displayName} (@{item.owner.handle})
                     </Text>
-                </View>
-            </Pressable>
+                </Pressable>
+            </View>
         );
     }
 
@@ -424,22 +439,34 @@ const styles = StyleSheet.create({
         backgroundColor: '#f0f0f0'
     },
 
+    // Each section below (bookResultTop, ownerRow) owns its own
+    // padding rather than inheriting it from the card, so its press
+    // shading is a symmetric, self-contained box instead of hugging
+    // tight on some edges and bleeding into the card's padding on
+    // others.
     bookResultCard: {
         backgroundColor: '#fff',
         borderRadius: 8,
-        padding: 12,
-        marginBottom: 10
+        marginBottom: 10,
+        overflow: 'hidden'
     },
 
     bookResultTop: {
-        flexDirection: 'row'
+        flexDirection: 'row',
+        padding: 12
+    },
+
+    sectionPressed: {
+        backgroundColor: '#f0f0f0'
     },
 
     bookCover: {
         width: 50,
         height: 74,
         borderRadius: 4,
-        marginRight: 12
+        marginRight: 12,
+        borderWidth: 1,
+        borderColor: '#cbd5e1'
     },
 
     bookCoverPlaceholder: {
@@ -448,6 +475,8 @@ const styles = StyleSheet.create({
         borderRadius: 4,
         marginRight: 12,
         backgroundColor: '#eee',
+        borderWidth: 1,
+        borderColor: '#cbd5e1',
         justifyContent: 'center',
         alignItems: 'center'
     },
@@ -483,8 +512,8 @@ const styles = StyleSheet.create({
     ownerRow: {
         flexDirection: 'row',
         alignItems: 'center',
-        marginTop: 10,
-        paddingTop: 10,
+        paddingHorizontal: 12,
+        paddingVertical: 12,
         borderTopWidth: 1,
         borderTopColor: '#f0f0f0'
     },

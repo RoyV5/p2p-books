@@ -201,19 +201,16 @@ export default function ShelfScreen() {
     setScannedIsbns([]);
   }
 
+  // Errors are intentionally left to propagate — the delete action
+  // now lives inside BookDetailModal, which shows the error via
+  // Alert.alert the same way its other actions do, instead of the
+  // page-level `error` banner (easy to miss once the modal is open).
   async function handleDeleteBook(isbn) {
-    try {
-      await deleteBook(isbn, token);
+    await deleteBook(isbn, token);
 
-      setBooks((previousBooks) =>
-        previousBooks.filter((book) => book.isbn !== isbn)
-      );
-    } catch (err) {
-      setError(
-        err.response?.data?.error ||
-        'Could not delete book'
-      );
-    }
+    setBooks((previousBooks) =>
+      previousBooks.filter((book) => book.isbn !== isbn)
+    );
   }
 
   return (
@@ -232,10 +229,6 @@ export default function ShelfScreen() {
         </View>
       ) : (
         <View style={styles.container}>
-          <View style={styles.header}>
-            <Text style={styles.title}>My Shelf</Text>
-          </View>
-
           {error && (
             <Text style={styles.error}>
               {error}
@@ -247,6 +240,7 @@ export default function ShelfScreen() {
             processingIsbns={processingIsbns}
             onDelete={handleDeleteBook}
             isOwnShelf
+            onBookChanged={loadShelf}
           />
 
           <TouchableOpacity

@@ -5,6 +5,7 @@ import ShelfScreen from '../screens/app/ShelfScreen';
 import SearchScreen from '../screens/app/SearchScreen';
 import SettingsScreen from '../screens/app/SettingsScreen';
 import UserProfileScreen from '../screens/app/UserProfileScreen';
+import LoansScreen from '../screens/app/LoansScreen';
 
 const Stack = createNativeStackNavigator();
 
@@ -35,6 +36,12 @@ export default function AppNavigator() {
                 name="UserProfile"
                 component={UserProfileScreen}
                 options={{ title: 'Profile' }}
+            />
+
+            <Stack.Screen
+                name="Loans"
+                component={LoansScreen}
+                options={{ title: 'My Loans' }}
             />
         </Stack.Navigator>
     );

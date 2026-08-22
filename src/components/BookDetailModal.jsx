@@ -7,15 +7,20 @@ import {
     Pressable,
     ScrollView,
     StyleSheet,
+    Switch,
     Text,
     View
 } from 'react-native';
+import { useNavigation } from '@react-navigation/native';
 
 import {
     AVAILABILITY,
     AVAILABILITY_META,
     getBookAvailability
 } from '../api/availability';
+import { requestLoan } from '../api/loans';
+import { updateLendable } from '../api/shelf';
+import { useAuth } from '../context/AuthContext';
 
 const DESCRIPTION_PREVIEW_LENGTH = 150;
 
@@ -41,23 +46,36 @@ export default function BookDetailModal({
     visible,
     isOwnShelf = false,
     owner,
-    onClose
+    onClose,
+    onBookChanged,
+    onDelete
 }) {
+    const { auth } = useAuth();
+    const token = auth?.token;
+    const navigation = useNavigation();
+
     const [descriptionExpanded, setDescriptionExpanded] = useState(false);
+    const [isLendable, setIsLendable] = useState(book?.isLendable);
+    const [lendableError, setLendableError] = useState(null);
 
     // The modal stays mounted between books (only `book`/`visible` change),
-    // so reset the expanded state whenever a different book is shown.
+    // so reset per-book local state whenever a different book is shown.
     useEffect(() => {
         setDescriptionExpanded(false);
-    }, [book?.isbn]);
+        setIsLendable(book?.isLendable);
+        setLendableError(null);
+    }, [book?.isbn, book?.isLendable]);
 
     if (!book) {
         return null;
     }
 
+    const alreadyRequested = !isOwnShelf && book.myRequestStatus === 'pending';
     const availability = getBookAvailability(book);
     const meta = AVAILABILITY_META[availability];
-    const canRequest = !isOwnShelf && availability === AVAILABILITY.AVAILABLE;
+    const isOutOnLoan = availability === AVAILABILITY.BORROWED;
+    const canRequest =
+        !isOwnShelf && !alreadyRequested && availability === AVAILABILITY.AVAILABLE;
 
     const description = book.description || '';
     const isLongDescription = description.length > DESCRIPTION_PREVIEW_LENGTH;
@@ -67,11 +85,78 @@ export default function BookDetailModal({
             : description;
 
     function handleRequest() {
-        // Stub — the loaning flow doesn't exist yet.
         Alert.alert(
-            'Coming soon',
-            'Requesting to borrow books isn\'t available yet.'
+            'Request to borrow?',
+            `Ask ${owner.displayName} if you can borrow "${book.title}"?`,
+            [
+                { text: 'Cancel', style: 'cancel' },
+                { text: 'Request', onPress: submitRequest }
+            ]
         );
+    }
+
+    async function submitRequest() {
+        try {
+            await requestLoan(book.isbn, owner.id, token);
+            Alert.alert(
+                'Request sent',
+                `Your request for "${book.title}" has been sent.`
+            );
+            onBookChanged?.();
+            onClose();
+        } catch (err) {
+            Alert.alert(
+                'Could not send request',
+                err.response?.data?.error || 'Something went wrong'
+            );
+        }
+    }
+
+    function handleOwnerPress() {
+        onClose();
+        navigation.navigate('UserProfile', { userId: owner.id });
+    }
+
+    function handleDelete() {
+        Alert.alert(
+            'Remove this book?',
+            `Remove "${book.title}" from your shelf? This can't be undone.`,
+            [
+                { text: 'Cancel', style: 'cancel' },
+                { text: 'Remove', style: 'destructive', onPress: submitDelete }
+            ]
+        );
+    }
+
+    async function submitDelete() {
+        try {
+            await onDelete(book.isbn);
+            Alert.alert(
+                'Book removed',
+                `"${book.title}" was removed from your shelf.`
+            );
+            onClose();
+        } catch (err) {
+            Alert.alert(
+                'Could not remove book',
+                err.response?.data?.error || 'Something went wrong'
+            );
+        }
+    }
+
+    async function handleToggleLendable(newValue) {
+        setIsLendable(newValue);
+        setLendableError(null);
+
+        try {
+            await updateLendable(book.isbn, newValue, token);
+            onBookChanged?.();
+        } catch (err) {
+            setIsLendable(!newValue);
+            setLendableError(
+                err.response?.data?.error || 'Could not update'
+            );
+        }
     }
 
     return (
@@ -121,9 +206,11 @@ export default function BookDetailModal({
                                 </Text>
 
                                 {owner && (
-                                    <Text style={styles.ownerText}>
-                                        Owned by {owner.displayName} (@{owner.handle})
-                                    </Text>
+                                    <Pressable onPress={handleOwnerPress} hitSlop={4}>
+                                        <Text style={styles.ownerText}>
+                                            Owned by {owner.displayName} (@{owner.handle})
+                                        </Text>
+                                    </Pressable>
                                 )}
                             </View>
                         </View>
@@ -165,41 +252,90 @@ export default function BookDetailModal({
 
                         <View style={styles.actionSection}>
                             {isOwnShelf ? (
-                                <View style={styles.ownShelfNote}>
-                                    <Text style={styles.ownShelfNoteText}>
-                                        📚 This book is on your shelf
-                                    </Text>
+                                <View style={styles.ownShelfCard}>
+                                    <View style={styles.shelfRow}>
+                                        <View style={styles.shelfRowMain}>
+                                            <Text style={styles.shelfRowLabel}>
+                                                Available for lending
+                                            </Text>
+
+                                            {lendableError && (
+                                                <Text style={styles.lendableError}>
+                                                    {lendableError}
+                                                </Text>
+                                            )}
+
+                                            {isOutOnLoan && (
+                                                <Text style={styles.lendableLockedNote}>
+                                                    Locked while this book is on loan
+                                                </Text>
+                                            )}
+                                        </View>
+
+                                        <Switch
+                                            value={isLendable}
+                                            onValueChange={handleToggleLendable}
+                                            disabled={isOutOnLoan}
+                                        />
+                                    </View>
+
+                                    {onDelete && (
+                                        <Pressable
+                                            style={({ pressed }) => [
+                                                styles.shelfRow,
+                                                styles.shelfRowDivider,
+                                                pressed && !isOutOnLoan && styles.deleteRowPressed
+                                            ]}
+                                            onPress={handleDelete}
+                                            disabled={isOutOnLoan}
+                                        >
+                                            <Text
+                                                style={[
+                                                    styles.deleteRowLabel,
+                                                    isOutOnLoan && styles.deleteRowLabelDisabled
+                                                ]}
+                                            >
+                                                Remove from shelf
+                                            </Text>
+                                        </Pressable>
+                                    )}
                                 </View>
                             ) : (
                                 <>
                                     <View
                                         style={[
                                             styles.badge,
-                                            { backgroundColor: meta.backgroundColor }
+                                            {
+                                                backgroundColor: alreadyRequested
+                                                    ? '#eee'
+                                                    : meta.backgroundColor
+                                            }
                                         ]}
-                                    >
-                                        <Text style={[styles.badgeText, { color: meta.color }]}>
-                                            {meta.label}
-                                        </Text>
-                                    </View>
-
-                                    <Pressable
-                                        style={[
-                                            styles.requestButton,
-                                            !canRequest && styles.requestButtonDisabled
-                                        ]}
-                                        onPress={handleRequest}
-                                        disabled={!canRequest}
                                     >
                                         <Text
                                             style={[
-                                                styles.requestButtonText,
-                                                !canRequest && styles.requestButtonTextDisabled
+                                                styles.badgeText,
+                                                { color: alreadyRequested ? '#666' : meta.color }
                                             ]}
                                         >
-                                            {canRequest ? 'Request' : meta.label}
+                                            {alreadyRequested ? 'Requested' : meta.label}
                                         </Text>
-                                    </Pressable>
+                                    </View>
+
+                                    {/* Any reason Request isn't available (already
+                                        requested, borrowed, not for loaning) is already
+                                        named by the badge above - a disabled button
+                                        repeating the same label would just say it twice. */}
+                                    {canRequest && (
+                                        <Pressable
+                                            style={styles.requestButton}
+                                            onPress={handleRequest}
+                                        >
+                                            <Text style={styles.requestButtonText}>
+                                                Request
+                                            </Text>
+                                        </Pressable>
+                                    )}
                                 </>
                             )}
                         </View>
@@ -292,7 +428,9 @@ const styles = StyleSheet.create({
         width: 96,
         height: 138,
         borderRadius: 6,
-        marginRight: 16
+        marginRight: 16,
+        borderWidth: 1,
+        borderColor: '#cbd5e1'
     },
 
     noCover: {
@@ -301,6 +439,8 @@ const styles = StyleSheet.create({
         borderRadius: 6,
         marginRight: 16,
         backgroundColor: '#eee',
+        borderWidth: 1,
+        borderColor: '#cbd5e1',
         justifyContent: 'center',
         alignItems: 'center'
     },
@@ -403,30 +543,71 @@ const styles = StyleSheet.create({
         width: '100%'
     },
 
-    requestButtonDisabled: {
-        backgroundColor: '#eee'
-    },
-
     requestButtonText: {
         color: '#fff',
         fontSize: 16,
         fontWeight: '600'
     },
 
-    requestButtonTextDisabled: {
+    // Two self-contained rows (lending toggle, remove) in one bordered
+    // card, rather than stacking both inside a single padded block -
+    // each row owns its own hit area and vertical rhythm instead of
+    // fighting the other for space inside shared padding.
+    ownShelfCard: {
+        width: '100%',
+        borderWidth: 1,
+        borderColor: '#e2e8f0',
+        borderRadius: 12,
+        overflow: 'hidden'
+    },
+
+    shelfRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        paddingVertical: 14,
+        paddingHorizontal: 16
+    },
+
+    shelfRowDivider: {
+        borderTopWidth: 1,
+        borderTopColor: '#e2e8f0'
+    },
+
+    shelfRowMain: {
+        flex: 1,
+        paddingRight: 12
+    },
+
+    shelfRowLabel: {
+        fontSize: 14,
+        color: '#333',
+        fontWeight: '500'
+    },
+
+    lendableError: {
+        fontSize: 12,
+        color: '#c62828',
+        marginTop: 6
+    },
+
+    lendableLockedNote: {
+        fontSize: 12,
+        color: '#888',
+        marginTop: 6
+    },
+
+    deleteRowLabel: {
+        fontSize: 14,
+        fontWeight: '600',
+        color: '#dc2626'
+    },
+
+    deleteRowLabelDisabled: {
         color: '#999'
     },
 
-    ownShelfNote: {
-        paddingVertical: 10,
-        paddingHorizontal: 16,
-        backgroundColor: '#f5f5f5',
-        borderRadius: 20
-    },
-
-    ownShelfNoteText: {
-        fontSize: 14,
-        color: '#666',
-        fontWeight: '500'
+    deleteRowPressed: {
+        backgroundColor: '#fef2f2'
     }
 });
