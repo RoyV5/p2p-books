@@ -6,6 +6,7 @@ const AuthContext = createContext(null);
 export function AuthProvider({ children }) {
     const [auth, setAuth] = useState(null);
     const [loading, setLoading] = useState(true);
+    const [sessionError, setSessionError] = useState(null);
 
     useEffect(() => {
         async function hydrateSession() {
@@ -31,6 +32,9 @@ export function AuthProvider({ children }) {
                         'Failed to restore session:',
                         err
                     );
+                    setSessionError(
+                        'We couldn\'t reach the server to restore your session.'
+                    );
                 }
             } finally {
                 setLoading(false);
@@ -41,6 +45,7 @@ export function AuthProvider({ children }) {
     }, []);
 
     async function login(authResult) {
+        setSessionError(null);
         setAuth(authResult);
 
         await AsyncStorage.setItem(
@@ -50,6 +55,7 @@ export function AuthProvider({ children }) {
     }
 
     async function logout() {
+        setSessionError(null);
         setAuth(null);
 
         await AsyncStorage.removeItem('authToken');
@@ -65,7 +71,7 @@ export function AuthProvider({ children }) {
     }))}
 
     return (
-        <AuthContext.Provider value={{ auth, loading, login, logout, updateUser }}>
+        <AuthContext.Provider value={{ auth, loading, sessionError, login, logout, updateUser }}>
             {children}
         </AuthContext.Provider>
     );
