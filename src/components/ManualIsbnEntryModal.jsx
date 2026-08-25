@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Modal,
   View,
@@ -12,8 +12,23 @@ export default function ManualIsbnEntryModal({
   visible,
   onSubmit,
   onCancel,
+  // Prefills the field - used when reopening after a failed add (a
+  // typo or a misread), so the person can correct what they typed
+  // instead of retyping the whole ISBN from scratch. Empty/omitted
+  // for a fresh entry.
+  initialValue = '',
 }) {
-  const [value, setValue] = useState('');
+  const [value, setValue] = useState(initialValue);
+
+  // The modal stays mounted between opens (only `visible` toggles),
+  // so re-sync the field to whatever the caller wants prefilled each
+  // time it's (re)opened, rather than carrying over stale state from
+  // the last time it was shown.
+  useEffect(() => {
+    if (visible) {
+      setValue(initialValue);
+    }
+  }, [visible, initialValue]);
 
   function handleSubmit() {
     // Strip anything that isn't a digit or the ISBN-10 check

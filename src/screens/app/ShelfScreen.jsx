@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useCallback } from 'react';
+import React, { useEffect, useRef, useState, useCallback } from 'react';
 import {
   View,
   Text,
@@ -20,7 +20,7 @@ import {
 
 import { useAuth } from '../../context/AuthContext';
 
-export default function ShelfScreen() {
+export default function ShelfScreen({ route }) {
   const { auth } = useAuth();
   const token = auth?.token;
   const [books, setBooks] = useState([]);
@@ -28,15 +28,68 @@ export default function ShelfScreen() {
   // ISBNs collected during the current scanning session
   const [scannedIsbns, setScannedIsbns] = useState([]);
 
-  const [isScanning, setIsScanning] = useState(false);
+  const [isScanning, setIsScanning] = useState(!!route?.params?.autoScan);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
   // ISBNs whose backend requests are currently in progress
   const [processingIsbns, setProcessingIsbns] = useState([]);
 
-  // Whether the manual-ISBN-entry modal is open
+  // Whether the manual-ISBN-entry modal is open, and what (if
+  // anything) it should be prefilled with - a previously-failed
+  // ISBN when reopened via "Log manually"/"Try Again", blank for a
+  // fresh entry.
   const [manualEntryVisible, setManualEntryVisible] = useState(false);
+  const [manualEntryPrefill, setManualEntryPrefill] = useState('');
+
+  function openManualEntry(prefill = '') {
+    setManualEntryPrefill(prefill);
+    setManualEntryVisible(true);
+  }
+
+  // Confirmation feedback for an add, shared by both entry methods:
+  // BarcodeScanner reads this (as `externalStatus`) to flash its own
+  // pill/frame regardless of whether the add came from the camera or
+  // a manual submission, and the plain (non-scanning) list reads it
+  // directly for the same confirmation when the camera isn't even
+  // open. `signal` (not just `status`) changes on every call so a
+  // repeat of the same status still re-triggers the flash.
+  const [additionStatus, setAdditionStatus] = useState(null);
+  const additionStatusTimeoutRef = useRef(null);
+
+  function flashAdditionStatus(status) {
+    if (additionStatusTimeoutRef.current) {
+      clearTimeout(additionStatusTimeoutRef.current);
+    }
+
+    setAdditionStatus({ status, signal: Date.now() });
+
+    additionStatusTimeoutRef.current = setTimeout(() => {
+      setAdditionStatus(null);
+    }, 2000);
+  }
+
+  useEffect(() => {
+    return () => {
+      if (additionStatusTimeoutRef.current) {
+        clearTimeout(additionStatusTimeoutRef.current);
+      }
+    };
+  }, []);
+
+  // Home's "Scan" shortcut navigates here with autoScan - only honor
+  // it once per navigation, same one-shot idea as BookList's
+  // initialIsbn, so re-focusing this screen later doesn't yank the
+  // user back into the camera.
+  const autoScanHandled = useRef(!!route?.params?.autoScan);
+
+  useEffect(() => {
+    if (route?.params?.autoScan && !autoScanHandled.current) {
+      autoScanHandled.current = true;
+      setScannedIsbns([]);
+      setIsScanning(true);
+    }
+  }, [route?.params?.autoScan]);
 
   const loadShelf = useCallback(async () => {
     setError(null);
@@ -70,6 +123,7 @@ export default function ShelfScreen() {
     const alreadyScanned = scannedIsbns.includes(isbn);
 
     if (alreadyScanned) {
+      flashAdditionStatus('duplicate');
       return false;
     }
 
@@ -77,6 +131,13 @@ export default function ShelfScreen() {
       ...previous,
       isbn,
     ]);
+
+    // Optimistic - recognized as new in this session, not yet
+    // confirmed by the server. Mirrors the camera flow's existing
+    // (slightly optimistic) timing rather than introducing a second,
+    // inconsistent "wait for the real result" behavior just for
+    // manual entries.
+    flashAdditionStatus('added');
 
     // Do NOT await this.
     // The request runs independently while scanning continues.
@@ -127,7 +188,11 @@ export default function ShelfScreen() {
           return previousBooks;
         }
 
-        return [...previousBooks, book];
+        // GET /shelf orders most-recently-added first (ub.created_at
+        // DESC) - prepend here to match, rather than appending and
+        // leaving a freshly-added book looking like the oldest thing
+        // on the shelf until the next full reload re-sorts it.
+        return [book, ...previousBooks];
       });
     } catch (err) {
       handleAddBookError(err, isbn);
@@ -170,7 +235,7 @@ export default function ShelfScreen() {
         [
           {
             text: 'Log manually',
-            onPress: () => setManualEntryVisible(true),
+            onPress: () => openManualEntry(isbn),
           },
           { text: 'Dismiss', style: 'cancel' },
         ]
@@ -178,12 +243,17 @@ export default function ShelfScreen() {
       return;
     }
 
+    // Reopens the entry form instead of blindly resubmitting the same
+    // ISBN - a failure here is often a mistyped digit, and silently
+    // retrying the exact same (possibly wrong) value would just fail
+    // the same way again. Prefilled with what was typed so it's an
+    // edit, not a full retype.
     Alert.alert(
       'Could not add book',
       err.response?.data?.error ||
       `Something went wrong adding ${isbn}.`,
       [
-        { text: 'Try Again', onPress: () => processBook(isbn) },
+        { text: 'Try Again', onPress: () => openManualEntry(isbn) },
         { text: 'Dismiss', style: 'cancel' },
       ]
     );
@@ -219,8 +289,9 @@ export default function ShelfScreen() {
         <BarcodeScanner
           onScan={handleScan}
           onClose={handleFinishScanning}
-          onManualEntry={() => setManualEntryVisible(true)}
+          onManualEntry={() => openManualEntry()}
           totalScanned={scannedIsbns.length}
+          externalStatus={additionStatus}
         />
       ) : loading ? (
         <View style={styles.center}>
@@ -235,12 +306,32 @@ export default function ShelfScreen() {
             </Text>
           )}
 
+          {/* The camera has its own confirmation overlay - this is
+              the same feedback for the case where a manual add
+              (e.g. via "Try Again"/"Log manually") happens with the
+              camera already closed, so it doesn't go unconfirmed. */}
+          {additionStatus && (
+            <View
+              style={[
+                styles.statusBanner,
+                additionStatus.status === 'duplicate' && styles.statusBannerDuplicate
+              ]}
+            >
+              <Text style={styles.statusBannerText}>
+                {additionStatus.status === 'added'
+                  ? 'Added!'
+                  : 'Already in your library'}
+              </Text>
+            </View>
+          )}
+
           <BookList
             books={books}
             processingIsbns={processingIsbns}
             onDelete={handleDeleteBook}
             isOwnShelf
             onBookChanged={loadShelf}
+            initialIsbn={route?.params?.openIsbn}
           />
 
           <TouchableOpacity
@@ -261,6 +352,7 @@ export default function ShelfScreen() {
         visible={manualEntryVisible}
         onSubmit={handleManualSubmit}
         onCancel={() => setManualEntryVisible(false)}
+        initialValue={manualEntryPrefill}
       />
     </>
   );
@@ -310,5 +402,24 @@ const styles = StyleSheet.create({
     color: 'red',
     paddingHorizontal: 20,
     marginBottom: 10,
+  },
+
+  statusBanner: {
+    backgroundColor: '#28a745',
+    marginHorizontal: 20,
+    marginBottom: 12,
+    paddingVertical: 10,
+    borderRadius: 8,
+    alignItems: 'center',
+  },
+
+  statusBannerDuplicate: {
+    backgroundColor: '#d9534f',
+  },
+
+  statusBannerText: {
+    color: '#fff',
+    fontWeight: '600',
+    fontSize: 14,
   },
 });

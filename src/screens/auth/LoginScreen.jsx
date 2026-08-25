@@ -1,18 +1,22 @@
 import React, { useState } from 'react';
 import {
-  View,
+  Animated,
+  Platform,
   Text,
   TextInput,
   TouchableOpacity,
   StyleSheet,
   ActivityIndicator,
+  ScrollView,
 } from 'react-native';
 
 import { login as loginApi } from '../../api/auth';
 import { useAuth } from '../../context/AuthContext';
+import useKeyboardOffset from '../../hooks/useKeyboardOffset';
 
 export default function LoginScreen({ navigation }) {
   const { login } = useAuth();
+  const keyboardOffset = useKeyboardOffset();
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -38,52 +42,68 @@ async function handleLogin() {
 }
 
   return (
-    <View style={styles.container}>
-      <Text style={styles.title}>My Library</Text>
-      <Text style={styles.subtitle}>Log in to your library</Text>
-
-      <TextInput
-        style={styles.input}
-        placeholder="Email"
-        value={email}
-        onChangeText={setEmail}
-        autoCapitalize="none"
-        keyboardType="email-address"
-      />
-
-      <TextInput
-        style={styles.input}
-        placeholder="Password"
-        value={password}
-        onChangeText={setPassword}
-        secureTextEntry
-      />
-
-      {error && <Text style={styles.error}>{error}</Text>}
-
-      <TouchableOpacity
-        style={styles.button}
-        onPress={handleLogin}
-        disabled={loading}
+    <Animated.View style={[styles.flex, { paddingBottom: keyboardOffset }]}>
+      <ScrollView
+        contentContainerStyle={styles.container}
+        keyboardShouldPersistTaps="handled"
       >
-        {loading
-          ? <ActivityIndicator color="white" />
-          : <Text style={styles.buttonText}>Log in</Text>
-        }
-      </TouchableOpacity>
+        <Text style={styles.title}>My Library</Text>
+        <Text style={styles.subtitle}>Log in to your library</Text>
 
-      <TouchableOpacity
-        onPress={() => navigation.navigate('Register')}
-      >
-        <Text style={styles.link}>Create an account</Text>
-      </TouchableOpacity>
-    </View>
+        <TextInput
+          style={styles.input}
+          placeholder="Email"
+          value={email}
+          onChangeText={setEmail}
+          autoCapitalize="none"
+          keyboardType="email-address"
+          autoComplete="off"
+          autoCorrect={false}
+          // Suppresses iOS's QuickType "Passwords" suggestion bar on
+          // this field - without it, the bar's appearance changes the
+          // keyboard's height mid-typing, which was causing a visible
+          // jiggle as the field reflowed around it.
+          textContentType={Platform.OS === 'ios' ? 'oneTimeCode' : undefined}
+        />
+
+        <TextInput
+          style={styles.input}
+          placeholder="Password"
+          value={password}
+          onChangeText={setPassword}
+          secureTextEntry
+          textContentType="password"
+        />
+
+        {error && <Text style={styles.error}>{error}</Text>}
+
+        <TouchableOpacity
+          style={styles.button}
+          onPress={handleLogin}
+          disabled={loading}
+        >
+          {loading
+            ? <ActivityIndicator color="white" />
+            : <Text style={styles.buttonText}>Log in</Text>
+          }
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          onPress={() => navigation.navigate('Register')}
+        >
+          <Text style={styles.link}>Create an account</Text>
+        </TouchableOpacity>
+      </ScrollView>
+    </Animated.View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
+  flex: {
     flex: 1,
+  },
+  container: {
+    flexGrow: 1,
     justifyContent: 'center',
     padding: 30,
   },

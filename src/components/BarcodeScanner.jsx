@@ -1,16 +1,56 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { StyleSheet, Text, View, TouchableOpacity } from 'react-native';
 import { CameraView, useCameraPermissions } from 'expo-camera';
+
+const STATUS_DISPLAY_MS = 2000;
 
 export default function BarcodeScanner({
   onScan,
   onClose,
   onManualEntry,
   totalScanned,
+  // { status: 'added' | 'duplicate', signal } - bumped by the caller
+  // (a new `signal` each time, e.g. Date.now()) whenever a manually
+  // typed ISBN resolves, so it gets the exact same confirmation pill
+  // a camera scan does instead of silently succeeding off-screen
+  // behind this view.
+  externalStatus,
 }) {
   const [permission, requestPermission] = useCameraPermissions();
   const isLockedRef = useRef(false);
-  const [scanStatus, setScanStatus] = useState('ready'); // 'ready' | 'scanned' | 'duplicate'
+  const [scanStatus, setScanStatus] = useState('ready'); // 'ready' | 'added' | 'duplicate'
+  const statusTimeoutRef = useRef(null);
+
+  function flashStatus(status) {
+    if (statusTimeoutRef.current) {
+      clearTimeout(statusTimeoutRef.current);
+    }
+
+    setScanStatus(status);
+
+    statusTimeoutRef.current = setTimeout(() => {
+      setScanStatus('ready');
+    }, STATUS_DISPLAY_MS);
+  }
+
+  useEffect(() => {
+    if (!externalStatus) {
+      return;
+    }
+
+    flashStatus(externalStatus.status);
+    // Only the signal identifies a *new* event - status alone would
+    // also fire this for every unrelated re-render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [externalStatus?.signal]);
+
+  useEffect(() => {
+    return () => {
+      if (statusTimeoutRef.current) {
+        clearTimeout(statusTimeoutRef.current);
+      }
+    };
+  }, []);
 
   if (!permission) return <View style={styles.container} />;
 
@@ -30,13 +70,15 @@ export default function BarcodeScanner({
 
     isLockedRef.current = true;
 
-    const added = onScan(data);
-    setScanStatus(added ? 'scanned' : 'duplicate');
+    // The status pill is driven by `externalStatus` too (see above) -
+    // onScan (ShelfScreen's handleScan) already flashes it, so this
+    // just needs to keep the camera's own re-scan lock, unrelated to
+    // that visual feedback.
+    onScan(data);
 
     setTimeout(() => {
       isLockedRef.current = false;
-      setScanStatus('ready');
-    }, 2000);
+    }, STATUS_DISPLAY_MS);
   };
 
   return (
@@ -51,7 +93,7 @@ export default function BarcodeScanner({
       {/* Top Header Controls */}
       <View style={styles.topBar}>
         <View style={styles.badge}>
-          <Text style={styles.badgeText}>Scanned: {totalScanned}</Text>
+          <Text style={styles.badgeText}>Added: {totalScanned}</Text>
         </View>
         <TouchableOpacity style={styles.doneButton} onPress={onClose}>
           <Text style={styles.doneButtonText}>Done</Text>
@@ -63,7 +105,7 @@ export default function BarcodeScanner({
         <View
           style={[
             styles.viewfinderFrame,
-            scanStatus === 'scanned' && styles.viewfinderSuccess,
+            scanStatus === 'added' && styles.viewfinderSuccess,
             scanStatus === 'duplicate' && styles.viewfinderDuplicate,
           ]}
         />
@@ -76,11 +118,11 @@ export default function BarcodeScanner({
             styles.pillBase,
             styles.statusPill,
             scanStatus === 'duplicate' && styles.duplicateOverlayText,
-            scanStatus === 'scanned' && styles.successOverlayText,
+            scanStatus === 'added' && styles.successOverlayText,
           ]}
         >
           {scanStatus === 'duplicate' && 'Book already in list'}
-          {scanStatus === 'scanned' && 'Scanned! Next book...'}
+          {scanStatus === 'added' && 'Added! Next book...'}
           {scanStatus === 'ready' && 'Align barcode inside frame'}
         </Text>
 

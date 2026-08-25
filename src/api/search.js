@@ -21,3 +21,13 @@ export async function searchBooks(query, token) {
 
   return response.data;
 }
+
+export async function getDiscoverUsers(token) {
+  const response = await api.get('/search/discover', {
+    headers: {
+      Authorization: `Bearer ${token}`,
+    },
+  });
+
+  return response.data;
+}

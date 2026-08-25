@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
     ActivityIndicator,
     FlatList,
@@ -17,14 +17,17 @@ import AvailabilityBadge from '../../components/AvailabilityBadge';
 
 const MIN_QUERY_LENGTH = 2;
 
-export default function SearchScreen() {
+export default function SearchScreen({ route }) {
     const { auth } = useAuth();
     const token = auth?.token;
     const navigation = useNavigation();
 
     // Books is the default tab since borrowing — not browsing
-    // people — is the app's core loop.
-    const [searchType, setSearchType] = useState('books');
+    // people — is the app's core loop, unless the caller (e.g. the
+    // Home screen's "Discover people" tile) asked for Users explicitly.
+    const [searchType, setSearchType] = useState(
+        route?.params?.initialType ?? 'books'
+    );
 
     const [query, setQuery] = useState('');
     const [results, setResults] = useState([]);
@@ -79,6 +82,18 @@ export default function SearchScreen() {
             runSearch(newType, query);
         }
     }
+
+    // Re-navigating here with a param (e.g. Home's "Discover people"
+    // tile) doesn't remount an already-mounted screen instance, so the
+    // active tab has to react to param changes explicitly. Routed
+    // through handleChangeType so it resets results the same way a
+    // manual tab switch does.
+    useEffect(() => {
+        if (route?.params?.initialType) {
+            handleChangeType(route.params.initialType);
+        }
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [route?.params?.initialType]);
 
     function handleSelectUser(user) {
         navigation.navigate('UserProfile', { userId: user.id });

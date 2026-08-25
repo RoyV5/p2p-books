@@ -11,7 +11,7 @@ import {
 
 import { cancelLoan, confirmReturn, declineLoan } from '../api/loans';
 import { useAuth } from '../context/AuthContext';
-import { LOAN_STATUS_META } from './LoanListItem';
+import { LOAN_STATUS_META, OVERDUE_META } from './LoanListItem';
 import LoanDecisionModal from './LoanDecisionModal';
 
 export default function LoanDetailModal({
@@ -29,7 +29,7 @@ export default function LoanDetailModal({
         return null;
     }
 
-    const meta = LOAN_STATUS_META[loan.status];
+    const meta = loan.overdue ? OVERDUE_META : LOAN_STATUS_META[loan.status];
     const counterpart = loan.role === 'owner' ? loan.borrower : loan.owner;
     const myReturnedAt =
         loan.role === 'owner' ? loan.ownerReturnedAt : loan.borrowerReturnedAt;

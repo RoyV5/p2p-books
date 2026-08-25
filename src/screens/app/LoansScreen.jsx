@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
     ActivityIndicator,
     FlatList,
@@ -20,15 +20,28 @@ const EMPTY_TEXT = {
     outgoing: "You haven't requested any books."
 };
 
-export default function LoansScreen() {
+export default function LoansScreen({ route }) {
     const { auth } = useAuth();
     const token = auth?.token;
 
-    const [activeTab, setActiveTab] = useState('incoming');
+    const [activeTab, setActiveTab] = useState(
+        route.params?.initialTab ?? 'incoming'
+    );
     const [loans, setLoans] = useState([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(null);
     const [selectedLoan, setSelectedLoan] = useState(null);
+
+    // A notification tap navigates here with a fresh `initialTab` even
+    // when this screen is already mounted (native-stack re-focuses the
+    // existing instance rather than remounting it), so the tab has to
+    // react to param changes explicitly rather than relying on the
+    // useState initializer above running again.
+    useEffect(() => {
+        if (route.params?.initialTab) {
+            setActiveTab(route.params.initialTab);
+        }
+    }, [route.params?.initialTab]);
 
     const loadLoans = useCallback(async () => {
         setError(null);
@@ -49,6 +62,28 @@ export default function LoansScreen() {
     useEffect(() => {
         loadLoans();
     }, [loadLoans]);
+
+    // Home's "Recent activity" preview (and a loan notification) can
+    // link straight to one loan. Guarded by the last loanId we already
+    // opened, rather than a plain "opened once" flag, so tapping into
+    // a *different* loan later still auto-opens it instead of being
+    // silently ignored by a stale one-shot guard.
+    const autoOpenedLoanId = useRef(null);
+
+    useEffect(() => {
+        const loanId = route.params?.loanId;
+
+        if (!loanId || autoOpenedLoanId.current === loanId) {
+            return;
+        }
+
+        const match = loans.find((loan) => loan.id === loanId);
+
+        if (match) {
+            autoOpenedLoanId.current = loanId;
+            setSelectedLoan(match);
+        }
+    }, [route.params?.loanId, loans]);
 
     function handleChangeTab(tab) {
         if (tab === activeTab) {

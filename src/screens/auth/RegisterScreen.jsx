@@ -1,18 +1,22 @@
 import React, { useState } from 'react';
 import {
-  View,
+  Animated,
+  Platform,
   Text,
   TextInput,
   TouchableOpacity,
   StyleSheet,
   ActivityIndicator,
+  ScrollView,
 } from 'react-native';
 
 import { register } from '../../api/auth';
 import { useAuth } from '../../context/AuthContext';
+import useKeyboardOffset from '../../hooks/useKeyboardOffset';
 
 export default function RegisterScreen({ navigation }) {
   const { login } = useAuth();
+  const keyboardOffset = useKeyboardOffset();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [handle, setHandle] = useState('');
@@ -43,59 +47,83 @@ export default function RegisterScreen({ navigation }) {
   }
 
   return (
-    <View style={styles.container}>
-      <Text style={styles.title}>Create account</Text>
-
-      <TextInput
-        style={styles.input}
-        placeholder="Handle"
-        value={handle}
-        onChangeText={setHandle}
-        autoCapitalize="none"
-      />
-
-      <TextInput
-        style={styles.input}
-        placeholder="Email"
-        value={email}
-        onChangeText={setEmail}
-        autoCapitalize="none"
-        keyboardType="email-address"
-      />
-
-      <TextInput
-        style={styles.input}
-        placeholder="Password"
-        value={password}
-        onChangeText={setPassword}
-        secureTextEntry
-      />
-
-      {error && <Text style={styles.error}>{error}</Text>}
-
-      <TouchableOpacity
-        style={styles.button}
-        onPress={handleRegister}
-        disabled={loading}
+    <Animated.View style={[styles.flex, { paddingBottom: keyboardOffset }]}>
+      <ScrollView
+        contentContainerStyle={styles.container}
+        keyboardShouldPersistTaps="handled"
       >
-        {loading
-          ? <ActivityIndicator color="white" />
-          : <Text style={styles.buttonText}>Register</Text>
-        }
-      </TouchableOpacity>
+        <Text style={styles.title}>Create account</Text>
 
-      <TouchableOpacity
-        onPress={() => navigation.goBack()}
-      >
-        <Text style={styles.link}>Back to login</Text>
-      </TouchableOpacity>
-    </View>
+        <TextInput
+          style={styles.input}
+          placeholder="Handle"
+          value={handle}
+          onChangeText={setHandle}
+          autoCapitalize="none"
+          autoComplete="off"
+          autoCorrect={false}
+          // See the Email field below - same fix, same reason.
+          textContentType={Platform.OS === 'ios' ? 'oneTimeCode' : undefined}
+        />
+
+        <TextInput
+          style={styles.input}
+          placeholder="Email"
+          value={email}
+          onChangeText={setEmail}
+          autoCapitalize="none"
+          keyboardType="email-address"
+          autoComplete="off"
+          autoCorrect={false}
+          // Suppresses iOS's QuickType "Passwords" suggestion bar on
+          // this field - without it, the bar's appearance changes the
+          // keyboard's height mid-typing, which causes a visible
+          // jiggle as the field reflows around it.
+          textContentType={Platform.OS === 'ios' ? 'oneTimeCode' : undefined}
+        />
+
+        <TextInput
+          style={styles.input}
+          placeholder="Password"
+          value={password}
+          onChangeText={setPassword}
+          secureTextEntry
+          // newPassword (not password) - this field creates an
+          // account's password rather than filling in an existing
+          // one, which is what lets iOS offer to generate/save a
+          // strong password here instead of just autofill-suggesting.
+          textContentType="newPassword"
+        />
+
+        {error && <Text style={styles.error}>{error}</Text>}
+
+        <TouchableOpacity
+          style={styles.button}
+          onPress={handleRegister}
+          disabled={loading}
+        >
+          {loading
+            ? <ActivityIndicator color="white" />
+            : <Text style={styles.buttonText}>Register</Text>
+          }
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          onPress={() => navigation.goBack()}
+        >
+          <Text style={styles.link}>Back to login</Text>
+        </TouchableOpacity>
+      </ScrollView>
+    </Animated.View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
+  flex: {
     flex: 1,
+  },
+  container: {
+    flexGrow: 1,
     justifyContent: 'center',
     padding: 30,
   },

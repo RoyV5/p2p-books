@@ -17,8 +17,14 @@ export const LOAN_STATUS_META = {
   },
 };
 
+export const OVERDUE_META = {
+  label: 'Overdue',
+  color: '#c62828',
+  backgroundColor: '#ffebee',
+};
+
 export default function LoanListItem({ loan, onPress }) {
-  const meta = LOAN_STATUS_META[loan.status];
+  const meta = loan.overdue ? OVERDUE_META : LOAN_STATUS_META[loan.status];
   const counterpart = loan.role === 'owner' ? loan.borrower : loan.owner;
 
   return (

@@ -6,6 +6,7 @@ import SearchScreen from '../screens/app/SearchScreen';
 import SettingsScreen from '../screens/app/SettingsScreen';
 import UserProfileScreen from '../screens/app/UserProfileScreen';
 import LoansScreen from '../screens/app/LoansScreen';
+import NotificationsScreen from '../screens/app/NotificationsScreen';
 
 const Stack = createNativeStackNavigator();
 
@@ -15,6 +16,7 @@ export default function AppNavigator() {
             <Stack.Screen
                 name="Home"
                 component={HomeScreen}
+                options={{ headerShown: false }}
             />
 
             <Stack.Screen
@@ -42,6 +44,12 @@ export default function AppNavigator() {
                 name="Loans"
                 component={LoansScreen}
                 options={{ title: 'My Loans' }}
+            />
+
+            <Stack.Screen
+                name="Notifications"
+                component={NotificationsScreen}
+                options={{ title: 'Notifications' }}
             />
         </Stack.Navigator>
     );
