@@ -5,12 +5,13 @@ you don't — a peer-to-peer lending app for people whose books are
 scattered across everyone's shelf but their own.
 
 <p align="center">
-  <img src="docs/screenshots/mobile-demo.gif" width="280" alt="p2p-books demo" />
+  <img src="docs/screenshots/mobile-demo.gif" width="200" alt="p2p-books demo" />
 </p>
 
 Scan a barcode to add a book in seconds. Build a shelf. Browse what
 other readers have on theirs. Request to borrow, track it through to
 return.
+
 **[Backend Repo](https://github.com/RoyV5/backend-p2p-books)** · **[Android APK](https://github.com/RoyV5/mobile-p2p-books/releases/latest)**
 
 ## What can you actually do?
